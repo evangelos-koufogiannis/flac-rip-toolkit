@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild .m3u playlist entries after MusicBrainz Picard renames FLAC files."""
+"""Create or rebuild .m3u playlist entries for FLAC folders after Picard tagging."""
 import os
 import subprocess
 import sys
@@ -7,12 +7,20 @@ import sys
 target_dir = next(iter(sys.argv[1:]), ".")
 
 for root, _, files in os.walk(target_dir):
-    m3us = [f for f in files if f.lower().endswith(".m3u")]
     flacs = sorted(f for f in files if f.lower().endswith(".flac"))
-    if not m3us or not flacs:
+    if not flacs:
         continue
 
-    m3u_path = os.path.join(root, next(iter(m3us)))
+    m3us = [f for f in files if f.lower().endswith(".m3u")]
+    if m3us:
+        m3u_name = next(iter(m3us))
+        action = "Updated"
+    else:
+        folder_name = os.path.basename(os.path.abspath(root))
+        m3u_name = f"{folder_name}.m3u"
+        action = "Created"
+
+    m3u_path = os.path.join(root, m3u_name)
     with open(m3u_path, "w", encoding="utf-8") as out:
         out.write("#EXTM3U\n")
         for f in flacs:
@@ -22,4 +30,5 @@ for root, _, files in os.walk(target_dir):
                 "-of", "default=noprint_wrappers=1:nokey=1", flac_path
             )).strip()))
             out.write(f"#EXTINF:{dur},{f}\n{f}\n")
-    print(f"Updated: {m3u_path} ({len(flacs)} tracks)")
+    print(f"{action}: {m3u_path} ({len(flacs)} tracks)")
+
